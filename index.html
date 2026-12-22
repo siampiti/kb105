@@ -244,8 +244,11 @@ const CFG={prov:'',office:'',coord:'',team:'',...(LS.get('kb-cfg')||{})};
 const PROV=()=>CFG.prov||'[จังหวัด]';
 const OFFN=()=>CFG.office.trim()||('สำนักงานอุตสาหกรรมจังหวัด'+PROV());
 const SS='สมุทรสงคราม';
-function localize(t){t=String(t??'');if(CFG.prov===SS&&!CFG.office.trim())return t;
- return t.split('สำนักงานอุตสาหกรรมจังหวัด'+SS).join(OFFN()).split('อุตสาหกรรมจังหวัด'+SS).join('อุตสาหกรรมจังหวัด'+PROV()).split('จังหวัด'+SS).join('จังหวัด'+PROV())}
+const thJoin=a=>a.length<2?(a[0]||''):a.slice(0,-1).join(' ')+' และ'+a[a.length-1];
+const OFFS=()=>{let L=[];try{L=staff().map(r=>r.off)}catch(e){}L=[...new Set(L.filter(Boolean))];return thJoin(L.length?L:[OFFN()])};
+const FPROV=()=>String((S.doc&&S.doc.prov)||'').trim()||PROV();
+function localize(t){t=String(t??'');if(CFG.prov===SS&&!CFG.office.trim())return t.split('§จว§').join(FPROV()).split('§สอจ§').join(OFFS());
+ return t.split('สำนักงานอุตสาหกรรมจังหวัด'+SS).join(OFFN()).split('อุตสาหกรรมจังหวัด'+SS).join('อุตสาหกรรมจังหวัด'+PROV()).split('จังหวัด'+SS).join('จังหวัด'+PROV()).split('§จว§').join(FPROV()).split('§สอจ§').join(OFFS())}
 /* หลายโรง: โรงที่เปิดอยู่เก็บใน kb-off · โรงอื่นเก็บใน kb-case:<id> */
 const CASES=LS.get('kb-cases')||{cur:'',list:[]};
 if(!CASES.list.length||!CASES.list.some(c=>c.id===CASES.cur)){const id=CASES.cur||('c'+Date.now().toString(36));if(!CASES.list.some(c=>c.id===id))CASES.list.push({id,label:'',t:Date.now()});CASES.cur=id;LS.set('kb-cases',CASES)}
@@ -512,7 +515,7 @@ function genTpl(x){x=x||{};return `โรงงาน[กำลังประ�
 const TOO=[['กรรมการผู้จัดการ','กรรมการผู้จัดการ'],['กรรมการผู้มีอำนาจ','กรรมการผู้มีอำนาจ'],['หุ้นส่วนผู้จัดการ','หุ้นส่วนผู้จัดการ (ห้างหุ้นส่วน)'],['ผู้จัดการโรงงาน','ผู้จัดการโรงงาน'],['-','ไม่ใส่ตำแหน่ง (บุคคลธรรมดา)']];
 const toDef=()=>{const n=String((S.doc||{}).name||S.name||'').trim();return /^ห้างหุ้นส่วน|^หจก/.test(n)?'หุ้นส่วนผู้จัดการ':/^บริษัท|^บจก|^บมจ/.test(n)?'กรรมการผู้จัดการ':(n?'-':'กรรมการผู้จัดการ')};
 const D_=k=>{const v=(S.doc||{})[k];if(v!=null&&String(v).trim())return String(v).trim();if(k==='to')return toDef();if(k==='name'&&S.name)return S.name;if(k==='date')return todayISO();if(k==='coord'){try{const c=coordStr();if(c)return c}catch(e){}}const f=DF.find(x=>x[0]===k);return (f&&f[3]&&!/\|/.test(f[3]))?f[3]:''};
-const loc=()=>`เลขที่ ${PH(D_('no'))}${nz(D_('moo'))?` หมู่ที่ ${D_('moo')}`:''}${nz(D_('road'))?` ${D_('road')}`:''} ตำบล${PH(D_('tambon'))} อำเภอ${PH(D_('amphoe'))} จังหวัดสมุทรสงคราม`;
+const loc=()=>`เลขที่ ${PH(D_('no'))}${nz(D_('moo'))?` หมู่ที่ ${D_('moo')}`:''}${nz(D_('road'))?` ${D_('road')}`:''} ตำบล${PH(D_('tambon'))} อำเภอ${PH(D_('amphoe'))} จังหวัด§จว§`;
 const toLine=()=>{const t=D_('to'),n=PH(D_('name'));return nz(t)?`${t} ${n}`:n};
 function renderDocInfo(){try{renderFacSearch();renderProf()}catch(e){}const F=FAC();$('#dfac').innerHTML=`<option value="">— เลือกโรงงาน (หรือกรอกเอง) —</option>`+F.map(x=>`<option value="${esc(x.id)}" ${x.id===S.facId?'selected':''}>${esc(x.label||x.name)}</option>`).join('');
  const fld=([k,l,t,u,ph])=>{const sv=(S.doc||{})[k];const v=esc(sv??(k==='name'?S.name||'':k==='date'?todayISO():(u&&!/\|/.test(u)?u:'')));const a=`data-d="${k}" id="dd_${k}"`;const miss=REQK.includes(k)&&!(nz(D_(k))&&!/\[/.test(D_(k)));
@@ -521,7 +524,7 @@ function renderDocInfo(){try{renderFacSearch();renderProf()}catch(e){}const F=FA
 function renderMiss(){const L=REQK.filter(k=>k!=='juristic'||D_('juristic')!=='-').filter(k=>!nz(D_(k))||/\[/.test(D_(k))).map(k=>DF.find(f=>f[0]===k)[1].replace(/\s*\*.*$/,'').replace(/ — .*$/,''));
  let FB=[];try{FB=findings().filter(f=>/\[/.test(f.memo)).map(f=>f.code)}catch(e){}if(FB.length)L.push(`ข้อเท็จจริงของ${FB.map(c=>/^เงื่อนไข/.test(c)?c:'ข้อ '+c).join(', ')}`);let FC=[];try{FC=findings().filter(f=>f.cond&&f.condText===f.condSrc&&!f.condOk).map(f=>f.cond)}catch(e){}if(FC.length)L.push(`ถ้อยคำเงื่อนไขข้อ ${FC.join(', ')} (ติ๊ก "ถ้อยคำตรงกับใบอนุญาตแล้ว" ในส่วนที่ 4)`);const t=L.length?`ยังว่างหรือยังเป็นข้อความตัวอย่าง [ ]: ${L.join(' · ')}`:'ข้อมูลหลักของบันทึกข้อเท็จจริงครบแล้ว';['#dmiss','#dmiss2'].forEach(q=>{const e=$(q);if(e){e.textContent=t;e.className='box '+(L.length?'w':'g')}})}
 function applyFac(id){const x=FAC().find(f=>f.id===id);if(x&&S.facId!==x.id)delete S.ver;const had=Object.keys(S.chk||{}).some(k=>Object.values(S.chk[k]||{}).some(v=>String(v??'').trim()));if(had&&S.facId&&id!==S.facId)setTimeout(()=>toast('ยังมีผลตรวจของโรงก่อนค้างอยู่ — ถ้าจะตรวจโรงใหม่ กด "＋ โรงใหม่" ด้านบนก่อน ผลของโรงเดิมจะเก็บไว้ให้'),2300);S.facId=id||'';if(!x){save();renderDocs();return}
- const d=S.doc=S.doc||{};['name','juristic','reg','regold','no','moo','road','tambon','amphoe','biz','to','date','time'].forEach(k=>{if(x[k]!=null)d[k]=x[k]});if(x.to==null)delete d.to;if(!x.juristic)delete d.juristic;
+ const d=S.doc=S.doc||{};['name','juristic','reg','regold','no','moo','road','tambon','amphoe','biz','to','date','time','prov'].forEach(k=>{if(x[k]!=null)d[k]=x[k]});if(!x.prov)delete d.prov;if(x.to==null)delete d.to;if(!x.juristic)delete d.juristic;
  const g=genTpl(x);if(!d.gen||d.gen===d._gen)d.gen=g;d._gen=g;const pv=x.prev||'';if(!d.prev||d.prev===d._prev)d.prev=pv;d._prev=pv;
  S.name=x.name;if(x.hp!=null)S.hp=x.hp;if(x.workers!=null)S.workers=x.workers;if(x.seq){const c=x.seq==='106'?'10600':'10500';if(!S.seq.includes(c))S.seq=[c]}save();fillTop();renderAll();toast('ใส่ข้อมูล '+x.id+' แล้ว')}
 function importFac(txt){let d;try{d=JSON.parse(txt)}catch(e){toast('ไฟล์ไม่ใช่ JSON');return}if(!d||d.kind!=='kb-fac'||!Array.isArray(d.factories)){toast('ไม่ใช่ไฟล์ข้อมูลโรงงานของคลังนี้');return}
@@ -560,8 +563,8 @@ const rows=k=>String(D_(k)||'').split('\n').map(l=>l.trim()).filter(Boolean).map
 const seizeTxt=r=>`${r[0]||'[รายการ]'}${r[1]?` บริเวณ${r[1]}`:''}${r[2]?` ปริมาณประมาณ ${r[2]}`:''}${r[3]?` (ภาพที่ ${r[3]})`:''}`;
 const AWAIT=`หากผลการตรวจวิเคราะห์ตัวอย่างพบว่ามีการกระทำที่ฝ่าฝืน${ACT_F} หรือ${ACT_H} พนักงานเจ้าหน้าที่จะดำเนินการตามกฎหมายต่อไป`;
 function docFact(F){const nm=PH(D_('name')),dt=fdate(D_('date')),SZ=rows('seize'),SM=rows('samples'),aw=D_('awaitLab')==='ใช่';
- const L=['บันทึกข้อเท็จจริง',`เขียนที่ ${nm}`,`เลขที่ ${PH(D_('no'))}${nz(D_('moo'))?` หมู่ที่ ${D_('moo')}`:''}${nz(D_('road'))?` ${D_('road')}`:''} ตำบล${PH(D_('tambon'))}`,`อำเภอ${PH(D_('amphoe'))} จังหวัดสมุทรสงคราม`,`วันที่ ${dt} เวลา ${PH(D_('time'))} น.`,'',
- `วันที่ ${dt} ${teamNow()} ประกอบด้วยเจ้าหน้าที่สำนักงานอุตสาหกรรมจังหวัดสมุทรสงคราม ดำเนินการเข้าตรวจสอบ ${nm}${D_('juristic')==='-'?'':` ทะเบียนนิติบุคคลเลขที่ ${PH(D_('juristic'))}`} ตั้งอยู่ ณ ${loc()} ${regTxt()} ประกอบกิจการ${PH(D_('biz'))} โดยมี${PH(D_('lead'))} ตำแหน่ง${PH(D_('leadpos'))} เป็นผู้นำตรวจ และเป็นผู้รับคณะเจ้าหน้าที่ที่กล่าวมาข้างต้นทั้งหมด และยินยอมให้คณะเจ้าหน้าที่เข้าตรวจสอบภายในบริเวณพื้นที่โรงงาน จากการตรวจสอบการประกอบกิจการโรงงาน สรุปผลการตรวจโรงงานได้ ดังนี้`];
+ const L=['บันทึกข้อเท็จจริง',`เขียนที่ ${nm}`,`เลขที่ ${PH(D_('no'))}${nz(D_('moo'))?` หมู่ที่ ${D_('moo')}`:''}${nz(D_('road'))?` ${D_('road')}`:''} ตำบล${PH(D_('tambon'))}`,`อำเภอ${PH(D_('amphoe'))} จังหวัด§จว§`,`วันที่ ${dt} เวลา ${PH(D_('time'))} น.`,'',
+ `วันที่ ${dt} ${teamNow()} ประกอบด้วยเจ้าหน้าที่§สอจ§ ดำเนินการเข้าตรวจสอบ ${nm}${D_('juristic')==='-'?'':` ทะเบียนนิติบุคคลเลขที่ ${PH(D_('juristic'))}`} ตั้งอยู่ ณ ${loc()} ${regTxt()} ประกอบกิจการ${PH(D_('biz'))} โดยมี${PH(D_('lead'))} ตำแหน่ง${PH(D_('leadpos'))} เป็นผู้นำตรวจ และเป็นผู้รับคณะเจ้าหน้าที่ที่กล่าวมาข้างต้นทั้งหมด และยินยอมให้คณะเจ้าหน้าที่เข้าตรวจสอบภายในบริเวณพื้นที่โรงงาน จากการตรวจสอบการประกอบกิจการโรงงาน สรุปผลการตรวจโรงงานได้ ดังนี้`];
  let n=1;L.push(`${n++}. ขณะตรวจสอบ ${D_('gen')||GEN0}`);if(D_('prev'))L.push(`${n++}. ${D_('prev')}`);if(D_('ask'))L.push(`${n++}. ${D_('ask')}`);
  const fail=F.filter(f=>f.res==='ไม่ผ่าน'),pend=F.filter(f=>f.res!=='ไม่ผ่าน'&&f.use==='35');
  fail.forEach(f=>L.push(`${n++}. ${fact(f)} ${basis(f)}`));
@@ -591,7 +594,7 @@ const due35=()=>D_('due35')?fdate(D_('due35')):(plus(D_('date'),15)||'[  ]');
 function doc35(F){const X=F.filter(f=>f.use==='35');if(!X.length)return '(ยังไม่มีข้อที่เลือก "ม.35(4) ให้ชี้แจง/ส่งเอกสาร")';
  const nm=PH(D_('name'));const fx=X.length>1?X.map((f,i)=>`(${i+1}) ${fact(f)}`).join(' '):fact(X[0]);
  const L=['เรื่อง ให้ชี้แจงข้อเท็จจริงและส่งเอกสารเกี่ยวกับการประกอบกิจการโรงงาน',`เรียน ${toLine()}`,'',
- `ด้วยเมื่อวันที่ ${fdate(D_('date'))} พนักงานเจ้าหน้าที่ตาม${ACT_F} ${teamNow()} ประกอบด้วยพนักงานเจ้าหน้าที่สำนักงานอุตสาหกรรมจังหวัดสมุทรสงคราม ได้เข้าตรวจสอบโรงงานของ${nm} ตั้งอยู่ ณ ${loc()} ประกอบกิจการ${PH(D_('biz'))} ${regTxt()} โดยมี${PH(D_('lead'))} ตำแหน่ง${PH(D_('leadpos'))} เป็นผู้นำตรวจ ขณะตรวจสอบพบว่า ${fx}`,
+ `ด้วยเมื่อวันที่ ${fdate(D_('date'))} พนักงานเจ้าหน้าที่ตาม${ACT_F} ${teamNow()} ประกอบด้วยพนักงานเจ้าหน้าที่§สอจ§ ได้เข้าตรวจสอบโรงงานของ${nm} ตั้งอยู่ ณ ${loc()} ประกอบกิจการ${PH(D_('biz'))} ${regTxt()} โดยมี${PH(D_('lead'))} ตำแหน่ง${PH(D_('leadpos'))} เป็นผู้นำตรวจ ขณะตรวจสอบพบว่า ${fx}`,
  `สำนักงานอุตสาหกรรมจังหวัดสมุทรสงครามพิจารณาแล้วเห็นว่า เพื่อประกอบการพิจารณาว่าการประกอบกิจการโรงงานดังกล่าวเป็นไปตามที่ได้รับอนุญาตและเป็นไปตามกฎหมายว่าด้วยโรงงานหรือไม่ จำเป็นต้องได้รับข้อเท็จจริงและเอกสารหลักฐานเพิ่มเติม ฉะนั้น อาศัยอำนาจตามความในมาตรา 35 (4) แห่ง${ACT_F} พนักงานเจ้าหน้าที่จึงมีคำสั่งให้ท่านชี้แจงข้อเท็จจริงและส่งเอกสารหลักฐาน ดังนี้`];
  X.forEach((f,i)=>L.push(`${i+1}. ${strip(f.order)}`));
  L.push(`โดยให้ส่งคำชี้แจงพร้อมเอกสารหลักฐานถึงสำนักงานอุตสาหกรรมจังหวัดสมุทรสงคราม ภายในวันที่ ${due35()} ทั้งนี้ ได้มอบหมายให้${PH(D_('coord'))} เป็นผู้ประสานงาน`,'จึงเรียนมาเพื่อทราบและถือปฏิบัติตามคำสั่งอย่างเคร่งครัด มิฉะนั้นท่านอาจได้รับโทษตามกฎหมาย');return thd(L.join('\n'))}
@@ -609,7 +612,7 @@ function docMemo(F){const A=F.filter(f=>f.use==='35'),B=F.filter(f=>f.use==='37'
 function docSeize(F){const SZ=rows('seize');if(!SZ.length)return '(ยังไม่ได้กรอกรายการยึดอายัดในข้อมูลโรงงานสำหรับเอกสาร)';
  const nm=PH(D_('name')),sd=fdate(D_('seizeDate')||D_('date')),aw=D_('awaitLab')==='ใช่',fail=F.filter(f=>f.res==='ไม่ผ่าน');
  const L=['ประกาศพนักงานเจ้าหน้าที่','เรื่อง ยึดอายัดวัสดุ สิ่งของ เครื่องจักร และสิ่งอื่น ๆ',`ตาม${ACT_F} และ${ACT_H}`,'',
- `วันที่ ${sd} พนักงานเจ้าหน้าที่ตาม${ACT_F} และ${ACT_H} ${teamNow()} ประกอบด้วยเจ้าหน้าที่สำนักงานอุตสาหกรรมจังหวัดสมุทรสงคราม ได้ตรวจสอบสถานที่ของ${nm} ตั้งอยู่ ณ ${loc()} ประกอบกิจการ${PH(D_('biz'))} ${regTxt()} โดยจากการตรวจสอบพบว่า ${fail.length?fail.map((f,i)=>`${fail.length>1?`(${i+1}) `:''}${fact(f)}`).join(' '):'[ข้อเท็จจริงที่พบ]'}`,
+ `วันที่ ${sd} พนักงานเจ้าหน้าที่ตาม${ACT_F} และ${ACT_H} ${teamNow()} ประกอบด้วยเจ้าหน้าที่§สอจ§ ได้ตรวจสอบสถานที่ของ${nm} ตั้งอยู่ ณ ${loc()} ประกอบกิจการ${PH(D_('biz'))} ${regTxt()} โดยจากการตรวจสอบพบว่า ${fail.length?fail.map((f,i)=>`${fail.length>1?`(${i+1}) `:''}${fact(f)}`).join(' '):'[ข้อเท็จจริงที่พบ]'}`,
  aw?`พนักงานเจ้าหน้าที่จึงได้เก็บตัวอย่างเพื่อนำไปวิเคราะห์ที่ห้องปฏิบัติการของกรมโรงงานอุตสาหกรรม เพื่อตรวจสอบการเข้าข่ายเป็นวัตถุอันตรายตาม${ACT_H} ทั้งนี้ หากผลการวิเคราะห์ปรากฏว่าเข้าข่ายเป็นวัตถุอันตราย จะดำเนินการร้องทุกข์กล่าวโทษต่อไป`
  :`พนักงานเจ้าหน้าที่ได้พิจารณาแล้วเห็นว่า ลักษณะดังกล่าวเป็นการ${fail.length?fail.map(offence).join(' และ'):'กระทำความผิด[ฐานความผิด] ตามมาตรา [  ]'}`,
  `ฉะนั้น อาศัยอำนาจตามมาตรา 35 (3) แห่ง${ACT_F} และมาตรา 54 (3) แห่ง${ACT_H} พนักงานเจ้าหน้าที่จึงยึดอายัดวัสดุ สิ่งของ เครื่องจักร และสิ่งอื่น ๆ ที่เกี่ยวข้อง ตามบัญชีแนบท้ายประกาศนี้ โดยได้ชี้แจงให้ผู้ประกอบกิจการทราบ และมอบของกลางทั้งหมดที่พนักงานเจ้าหน้าที่ได้ยึดอายัดไว้ให้${PH(D_('keeper'))} เป็นผู้เก็บรักษาดูแลรับผิดชอบทั้งหมด`,
@@ -891,7 +894,7 @@ const PH_name=()=>PH_n(D_('name'));const PH_n=v=>v||'[ชื่อบริษ�
 async function wSample(){const SM=rows('samples');if(!SM.length){toast('ยังไม่มีรายการเก็บตัวอย่าง (ส่วนที่ 4 › ข้อมูลเพิ่มเติม)');return null}const imgs=[],c={jc:'center'},nm=PH_name();
  let haz=false;try{haz=findings().some(f=>f.haz)}catch(e){}const rep=D_('smpRep')||D_('lead'),repPos=D_('smpRepPos')||D_('leadpos');
  let x=P('บันทึกการเก็บตัวอย่าง',{...c,b:1,sz:40,sa:120})+P(`เขียนที่  ${nm}`,{left:3402})+P(`วันที่  ${dtTh()}  เวลา ${PH0(D_('time'))} น.`,{left:3402,sa:120});
- x+=P(`วันที่ ${dtTh()} ${teamNow()} ประกอบด้วยเจ้าหน้าที่${OFFN()} ได้เข้าตรวจสอบโรงงานของ${nm} ตั้งอยู่ ณ ${loc()} ${regTxt()} และอาศัยอำนาจตามมาตรา 35 (2) แห่งพระราชบัญญัติโรงงาน พ.ศ. 2535${haz?' และมาตรา 54 (2) แห่งพระราชบัญญัติวัตถุอันตราย พ.ศ. 2535':''} เก็บตัวอย่างเพื่อส่งตรวจวิเคราะห์ ต่อหน้า${PH0(rep)} ตำแหน่ง${PH0(repPos)} ผู้แทนโรงงาน รายละเอียดดังนี้`,{jc:'thaiDistribute',fl:1417,sa:120});
+ x+=P(`วันที่ ${dtTh()} ${teamNow()} ประกอบด้วยเจ้าหน้าที่${localize('§สอจ§')} ได้เข้าตรวจสอบโรงงานของ${nm} ตั้งอยู่ ณ ${localize(loc())} ${regTxt()} และอาศัยอำนาจตามมาตรา 35 (2) แห่งพระราชบัญญัติโรงงาน พ.ศ. 2535${haz?' และมาตรา 54 (2) แห่งพระราชบัญญัติวัตถุอันตราย พ.ศ. 2535':''} เก็บตัวอย่างเพื่อส่งตรวจวิเคราะห์ ต่อหน้า${PH0(rep)} ตำแหน่ง${PH0(repPos)} ผู้แทนโรงงาน รายละเอียดดังนี้`,{jc:'thaiDistribute',fl:1417,sa:120});
  const hd=['ลำดับ','รหัสตัวอย่าง','ชนิด/ลักษณะตัวอย่าง','จุดเก็บ (พิกัด GPS)','ปริมาณ/ภาชนะ','หมายเลขผนึก'];
  x+=TB([hd.map(h=>P(h,{jc:'center',b:1,sz:28}))].concat(SM.map((r,k)=>[String(k+1),r[3]||'',r[0]||'',`${r[1]||''}${r[4]?` (${r[4]})`:''}`,[r[2]&&`${r[2]} ตัวอย่าง`,r[5]].filter(Boolean).join(' / '),r[6]||''].map((v,j)=>P(v,{jc:j===0?'center':'left',sz:28})))),[700,1250,2400,2121,1500,1100],{border:1,center:1});
  const J={jc:'thaiDistribute',fl:1134};
@@ -965,7 +968,7 @@ async function iaExport(){let F=[];try{F=findings()}catch(e){}const fk=Object.fr
   if(!L.length&&MODOK[k]&&m.items.some(it=>it.res==='ผ่าน'))L.push(MODOK[k]);m.summary=localize(L.join('\n'));m.suggest=m.fail?'ไม่เรียบร้อย':m.pending?'อยู่ระหว่างดำเนินการ':m.items.some(it=>it.res==='ผ่าน')?'เรียบร้อย':'ไม่เข้าข่าย'});
  let sign=null;const sp=PHS.find(p=>p.ref==='sign');if(sp){const u=await u8(sp.blob);let b='';for(let i=0;i<u.length;i+=32768)b+=String.fromCharCode.apply(null,u.subarray(i,i+32768));sign={name:'sign.jpg',b64:btoa(b)}}
  const out={kind:'kb105-iauditor',ver:1,exportedAt:new Date().toISOString(),office:OFFN(),
-  factory:{reg:D_('reg'),regold:D_('regold'),name:D_('name')||S.name||'',facId:S.facId||'',address:loc()},
+  factory:{reg:D_('reg'),regold:D_('regold'),name:D_('name')||S.name||'',facId:S.facId||'',address:localize(loc())},
   inspect:{date:D_('date'),time:D_('time'),lead:D_('lead'),leadpos:D_('leadpos'),leadtel:D_('leadtel'),workers:S.workers||'',hpPermit:S.hp||'',hpFound:S.hpf||''},
   modules:M,signPhoto:sign};
  if(!/^\d{14}$/.test(String(out.factory.reg).replace(/\D/g,'')))toast('ยังไม่มีทะเบียนโรงงาน 14 หลัก — สคริปต์จะหาการ์ดไม่เจอ ให้กรอกในส่วนที่ 4 ก่อน');
@@ -1038,7 +1041,7 @@ function renderSets(){const box=document.getElementById('dsets');if(!box)return;
  box.innerHTML=`<details class="dsets"${(op||!tot)?' open':''}><summary><span>ข้อมูลโรงงานในเครื่องนี้: <b>${tot?tot+' โรง':'ยังไม่มี'}</b></span><span class="btn sm">เลือกชุดข้อมูล</span></summary>${rows}<p class="how">เลือกได้หลายชุดพร้อมกัน เก็บไว้ในเครื่องนี้ ครั้งต่อไปไม่ต้องโหลดใหม่ · มีไฟล์ของจังหวัดอื่นใช้ "นำเข้าข้อมูลโรงงานชุดอื่น" ในส่วนที่ 4</p></details>`}
 window.__fm=facMerge;window.__fd=facDrop;window.__rss=renderSets;window.__fs=facStore;
 (async()=>{try{let d=await facIdbGet();if(!d){const l=LS.get('kb-fac');if(l&&Array.isArray(l.factories)){await facIdbPut(l);d=l;try{localStorage.removeItem('kb-fac')}catch(e){}}}
- if(d&&Array.isArray(d.factories)){FACM=d;renderDocInfo();try{window.__rfs&&window.__rfs();window.__rpf&&window.__rpf()}catch(e){}}}catch(e){}renderSets()})();
+ if(d&&Array.isArray(d.factories)){FACM=d;if(window.__pendAF){const a=window.__pendAF;window.__pendAF=null;try{applyFac(a)}catch(e){}}renderDocInfo();try{window.__rfs&&window.__rfs();window.__rpf&&window.__rpf()}catch(e){}}}catch(e){}renderSets()})();
 document.addEventListener('click',e=>{const a=e.target.closest('[data-dsadd]');if(a){facLoadSet(a.dataset.dsadd);return}const r=e.target.closest('[data-dsdrop]');if(r){if(r.dataset.arm){facDrop(r.dataset.dsdrop);toast('เอาชุดข้อมูลออกแล้ว');renderDocInfo();renderSets()}else{r.dataset.arm=1;r.textContent='แตะอีกครั้งเพื่อยืนยัน';setTimeout(()=>{if(r.isConnected){delete r.dataset.arm;r.textContent='เอาออก'}},3000)}}});
 const nrmF=v=>nrm(v).replace(/บริษัท|บจก\.?|บมจ\.?|ห้างหุ้นส่วนจำกัด|ห้างหุ้นส่วนสามัญ|หจก\.?|หสน\.?|จำกัด|\(มหาชน\)|มหาชน/g,'').replace(/[-\/.,()'"_]/g,'');
 function facSearch(q){const F=FAC();const n=nrmF(q);if(n.length<2)return [];const sc=[];F.forEach(x=>{const keys=[x.reg,x.regold,x.id].map(nrmF),txt=[x.name,x.operator,x.juristic,x.label,x.amphoe,x.tambon].map(nrmF).join('|');let s=0;if(keys.includes(n))s=100;else if(keys.some(k=>k&&k.includes(n)))s=60;else if(txt.includes(n))s=30;if(s)sc.push([s,x])});return sc.sort((a,b)=>b[0]-a[0]).slice(0,15).map(a=>a[1])}
@@ -1112,7 +1115,7 @@ if(sessionStorage.getItem('kb-lstopen')){sessionStorage.removeItem('kb-lstopen')
   try{localStorage.setItem('kb-case:'+CASES.cur,JSON.stringify(S))}catch(x){}let n=0;d.cases.forEach(c=>{if(!c||!c.id)return;let id=c.id;if(CASES.list.some(x=>x.id===id))id=id+'-'+Date.now().toString(36).slice(-3);CASES.list.push({id,label:c.label||caseLabel(c.data),t:c.t||Date.now()});LS.set('kb-case:'+id,c.data||{});n++});
   if(!CFG.prov&&d.cfg)LS.set('kb-cfg',{...CFG,...d.cfg});if(d.fac&&!(window.__fs&&window.__fs()))try{facIdbPut(d.fac)}catch(e){};
   const keep=CASES.cur;LS.set('kb-off',LS.get('kb-case:'+keep)||S);try{localStorage.removeItem('kb-case:'+keep)}catch(x){}LS.set('kb-cases',CASES);sessionStorage.setItem('kb-msg',`กู้คืน ${n} โรงแล้ว — เลือกจากรายการด้านบน`);location.reload()};r.readAsText(f);e.target.value=''});
- const af=sessionStorage.getItem('kb-applyfac');if(af){sessionStorage.removeItem('kb-applyfac');try{applyFac(af)}catch(e){}}const msg=sessionStorage.getItem('kb-msg');if(msg){sessionStorage.removeItem('kb-msg');setTimeout(()=>toast(msg),300)}
+ const af=sessionStorage.getItem('kb-applyfac');if(af){sessionStorage.removeItem('kb-applyfac');if(FAC().some(f=>f.id===af)){try{applyFac(af)}catch(e){}}else window.__pendAF=af}const msg=sessionStorage.getItem('kb-msg');if(msg){sessionStorage.removeItem('kb-msg');setTimeout(()=>toast(msg),300)}
 })();
 }
 </script>
